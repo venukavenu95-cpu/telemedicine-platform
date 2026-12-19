@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-3">Platform Analytics</h1>
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card p-3">
+            <small class="text-muted">Total Completed Revenue</small>
+            <h2 class="mb-0">₹{{ total_revenue }}</h2>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card p-3">
+            <small class="text-muted">Active Availability Slots</small>
+            <h2 class="mb-0">{{ active_availabilities }}</h2>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header fw-bold">Appointments by Status</div>
+    <ul class="list-group list-group-flush">
+        {% for row in appointments_by_status %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ row.status }}</span>
+                <strong>{{ row.count }}</strong>
+            </li>
+        {% empty %}
+            <li class="list-group-item text-muted">No appointment data yet.</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

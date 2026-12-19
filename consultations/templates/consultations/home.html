@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Home - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="p-5 mb-4 bg-white rounded-3 border">
+    <h1 class="display-6 fw-bold">Online Healthcare & Video Consultations</h1>
+    <p class="lead text-muted">Book appointments, track health metrics, manage prescriptions, and connect securely with doctors.</p>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" href="{% url 'consultations:doctors' %}">Browse Doctors</a>
+        <a class="btn btn-outline-primary" href="{% url 'consultations:book_appointment' %}">Book Appointment</a>
+    </div>
+</div>
+
+<div class="row text-center mb-4 g-3">
+    <div class="col-md-4">
+        <div class="card p-3">
+            <h3 class="mb-0">{{ doctor_count }}</h3>
+            <small class="text-muted">Doctors</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-3">
+            <h3 class="mb-0">{{ patient_count }}</h3>
+            <small class="text-muted">Patients</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-3">
+            <h3 class="mb-0">{{ appointment_count }}</h3>
+            <small class="text-muted">Appointments</small>
+        </div>
+    </div>
+</div>
+
+<h2 class="h4 mb-3">Available Doctors</h2>
+<div class="row g-3">
+    {% for doctor in doctors %}
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{ doctor }}</h5>
+                    <p class="text-muted mb-1">{{ doctor.specialization }}</p>
+                    <p class="small mb-2">Fee: ₹{{ doctor.consultation_fee }} · {{ doctor.experience }} yrs exp</p>
+                    <a class="btn btn-sm btn-primary" href="{% url 'consultations:doctor_detail' doctor.pk %}">View Profile</a>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <p class="text-muted">No doctors added yet. Add sample doctors in Admin.</p>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ doctor }} - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-center">
+            {% if doctor.profile_image %}
+                <div class="col-md-3">
+                    <img src="{{ doctor.profile_image.url }}" class="img-fluid rounded" alt="{{ doctor }}">
+                </div>
+            {% endif %}
+            <div class="col-md-9">
+                <h1 class="h3 mb-1">{{ doctor }}</h1>
+                <p class="text-muted mb-1">{{ doctor.specialization }} · {{ doctor.qualification }}</p>
+                <p class="small mb-2">{{ doctor.experience }} years experience · Fee: ₹{{ doctor.consultation_fee }}</p>
+                <p class="mb-3">{{ doctor.bio }}</p>
+                <a class="btn btn-primary" href="{% url 'consultations:book_appointment' %}?doctor={{ doctor.pk }}">Book Appointment</a>
+                <a class="btn btn-outline-secondary" href="{% url 'consultations:add_review' %}">Write Review</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 mb-2">Active Availability</h2>
+<ul class="list-group mb-4">
+    {% for slot in availabilities %}
+        <li class="list-group-item">{{ slot.get_day_display }}: {{ slot.start_time }} - {{ slot.end_time }} ({{ slot.slot_duration }} mins)</li>
+    {% empty %}
+        <li class="list-group-item text-muted">No active slots listed.</li>
+    {% endfor %}
+</ul>
+
+<h2 class="h5 mb-2">Patient Reviews</h2>
+{% for review in reviews %}
+    <div class="card mb-2">
+        <div class="card-body py-2">
+            <strong>{{ review.patient }}</strong> · {{ review.rating }}/5
+            <p class="mb-0 small">{{ review.comment }}</p>
+        </div>
+    </div>
+{% empty %}
+    <p class="text-muted">No reviews yet.</p>
+{% endfor %}
+{% endblock %}

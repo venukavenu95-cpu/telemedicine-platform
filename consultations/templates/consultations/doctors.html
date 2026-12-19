@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Doctors - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Doctors Directory</h1>
+    <form method="get" class="d-flex gap-2">
+        <input type="text" name="specialization" value="{{ request.GET.specialization }}" class="form-control" placeholder="Filter specialization">
+        <button type="submit" class="btn btn-primary">Search</button>
+    </form>
+</div>
+
+<div class="row g-3">
+    {% for doctor in doctors %}
+        <div class="col-md-4">
+            <div class="card h-100">
+                {% if doctor.profile_image %}
+                    <img src="{{ doctor.profile_image.url }}" class="card-img-top" alt="{{ doctor }}" style="height: 200px; object-fit: cover;">
+                {% endif %}
+                <div class="card-body">
+                    <h5 class="card-title">{{ doctor }}</h5>
+                    <p class="text-muted mb-1">{{ doctor.specialization }} · {{ doctor.qualification }}</p>
+                    <p class="small mb-2">Fee: ₹{{ doctor.consultation_fee }}</p>
+                    <p class="small text-warning mb-2">
+                        Rating: {{ doctor.avg_rating|default:"N/A" }} ({{ doctor.review_count }} reviews)
+                    </p>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:doctor_detail' doctor.pk %}">Details</a>
+                        <a class="btn btn-sm btn-primary" href="{% url 'consultations:book_appointment' %}?doctor={{ doctor.pk }}">Book</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <p class="text-muted">No doctors found.</p>
+    {% endfor %}
+</div>
+{% endblock %}
