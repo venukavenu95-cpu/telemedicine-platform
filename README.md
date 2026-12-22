@@ -1,13 +1,44 @@
-# Telemedicine Platform (PY-HC-005)
+# Telemedicine Platform (Django & MySQL)
 
-Django + MySQL telemedicine web application (`D:\telemedicine`) featuring appointments, WebRTC video consultations (with screen sharing and in-call chat), prescriptions & prescription items, health metrics tracking, and secure messaging.
+Full-stack telemedicine web application built with Django and MySQL.
 
-## Local Setup & Run
-```powershell
-cd D:\telemedicine
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py collectstatic --noinput
-python manage.py runserver
+## Task Details
+• Task ID: PY-HC-005
+• Student Code: DAS-HC-005
+• Company: Data Alcott Systems
+• Industry: Healthcare / Telemedicine
+• Database: MySQL
+• Task Link: https://www.freeinternships.in/blog/
+
+## Features
+• Doctor and patient registration and authentication
+• Appointment scheduling
+• Video consultations
+• Prescription management
+• Patient monitoring
+• Secure messaging
+• Payment integration
+• Review system
+• Django Admin interface
+
+## Database Dump
+• Includes database.sql in the repository root.
+
+## Setup Instructions
+
+1.Open the project folder in PowerShell (D:\telemedicine).
+
+2.Create and activate a virtual environment:
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+
+3.Install dependencies:
+   pip install -r requirements.txt
+
+4.Create the MySQL database and import database.sql.
+
+5.Update Django database settings to match your MySQL credentials.
+
+6.Run migrations and start the server:
+   python manage.py migrate
+   python manage.py runserver
