@@ -1,135 +1,270 @@
-import datetime
-from django.contrib.auth import get_user_model
-from django.test import TestCase
-from consultations.models import (
-    Appointment,
-    Doctor,
-    HealthMetric,
-    Message,
-    Patient,
-    Prescription,
-    PrescriptionItem,
-)
+from django.db import models
+# Create your models here.
+from django.contrib.auth.models import User
+from django.utils import timezone
 
 
-def build_instance(model_cls, **preferred):
-    """Create a model instance by filling required fields with safe defaults."""
-    data = dict(preferred)
-    for field in model_cls._meta.fields:
-        if field.primary_key or field.name in data or field.auto_created:
-            continue
-        if getattr(field, "auto_now", False) or getattr(field, "auto_now_add", False):
-            continue
-        if field.null or field.has_default():
-            continue
+class Doctor(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="doctor_profile",
+    )
+    specialization = models.CharField(max_length=100)
+    qualification = models.CharField(max_length=200)
+    experience = models.IntegerField(default=0)
+    consultation_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    is_available = models.BooleanField(default=True)
+    bio = models.TextField(blank=True)
+    profile_image = models.ImageField(upload_to="doctors/", blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-        if getattr(field, "choices", None):
-            data[field.name] = field.choices[0][0]
-            continue
-
-        internal = field.get_internal_type()
-        if internal in ("CharField", "TextField", "EmailField", "SlugField"):
-            sample = f"test_{field.name}"
-            if field.max_length:
-                sample = sample[: field.max_length]
-            data[field.name] = sample
-        elif internal in ("IntegerField", "PositiveIntegerField", "SmallIntegerField", "BigIntegerField"):
-            data[field.name] = 1
-        elif internal in ("FloatField", "DecimalField"):
-            data[field.name] = 1.0
-        elif internal == "BooleanField":
-            data[field.name] = False
-        elif internal == "DateField":
-            data[field.name] = datetime.date(2026, 12, 19)
-        elif internal == "DateTimeField":
-            data[field.name] = datetime.datetime(2026, 12, 19, 10, 0, 0)
-        elif internal == "TimeField":
-            data[field.name] = datetime.time(10, 0, 0)
-    return model_cls.objects.create(**data)
+    def __str__(self):
+        full_name = f"{self.user.first_name} {self.user.last_name}".strip()
+        return f"Dr. {full_name or self.user.username}"
 
 
-class TelemedicineCoreTests(TestCase):
-    def setUp(self):
-        User = get_user_model()
-        self.patient_user = User.objects.create_user(
-            username="patient1",
-            password="TestPassword123!",
-        )
-        self.doctor_user = User.objects.create_user(
-            username="elcot",
-            password="TestPassword123!",
-        )
+class Patient(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="patient_profile",
+    )
+    date_of_birth = models.DateField()
+    gender = models.CharField(max_length=10)
+    blood_group = models.CharField(max_length=5, blank=True)
+    address = models.TextField()
+    phone = models.CharField(max_length=15)
+    emergency_contact = models.CharField(max_length=15)
+    medical_history = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-        patient_kwargs = {}
-        if any(f.name == "user" for f in Patient._meta.fields):
-            patient_kwargs["user"] = self.patient_user
-        self.patient = build_instance(Patient, **patient_kwargs)
+    def __str__(self):
+        full_name = f"{self.user.first_name} {self.user.last_name}".strip()
+        return full_name or self.user.username
 
-        doctor_kwargs = {}
-        if any(f.name == "user" for f in Doctor._meta.fields):
-            doctor_kwargs["user"] = self.doctor_user
-        self.doctor = build_instance(Doctor, **doctor_kwargs)
 
-        appt_kwargs = {"patient": self.patient}
-        if any(f.name == "doctor" for f in Appointment._meta.fields):
-            appt_kwargs["doctor"] = self.doctor
-        self.appointment = build_instance(Appointment, **appt_kwargs)
+class Appointment(models.Model):
+    STATUS_CHOICES = [
+        ("scheduled", "Scheduled"),
+        ("confirmed", "Confirmed"),
+        ("in_progress", "In Progress"),
+        ("completed", "Completed"),
+        ("cancelled", "Cancelled"),
+        ("no_show", "No Show"),
+    ]
 
-    def test_home_page_status(self):
-        response = self.client.get("/")
-        self.assertIn(response.status_code, (200, 302))
+    MODE_CHOICES = [
+        ("video", "Video Call"),
+        ("chat", "Chat Only"),
+        ("phone", "Phone Call"),
+    ]
 
-    def test_prescription_and_item_creation(self):
-        rx_kwargs = {"appointment": self.appointment}
-        if any(f.name == "patient" for f in Prescription._meta.fields):
-            rx_kwargs["patient"] = self.patient
-        if any(f.name == "doctor" for f in Prescription._meta.fields):
-            rx_kwargs["doctor"] = self.doctor
-        if any(f.name == "notes" for f in Prescription._meta.fields):
-            rx_kwargs["notes"] = "Mild fever. Rest and fluids."
-        prescription = build_instance(Prescription, **rx_kwargs)
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name="appointments",
+    )
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name="appointments",
+    )
+    appointment_date = models.DateField()
+    appointment_time = models.TimeField()
+    mode = models.CharField(max_length=20, choices=MODE_CHOICES, default="video")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="scheduled")
+    symptoms = models.TextField()
+    diagnosis = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
+    meeting_link = models.URLField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-        item = build_instance(
-            PrescriptionItem,
-            prescription=prescription,
-            medicine_name="Paracetamol 500mg",
-            dosage="1 tablet",
-            frequency="Twice daily",
-            duration="3 days",
-        )
-        self.assertEqual(item.medicine_name, "Paracetamol 500mg")
+    class Meta:
+        ordering = ["-appointment_date", "-appointment_time"]
 
-    def test_health_metric_creation(self):
-        metric = build_instance(
-            HealthMetric,
-            patient=self.patient,
-            blood_pressure_systolic=120,
-            blood_pressure_diastolic=80,
-            heart_rate=76,
-            temperature=98.6,
-        )
-        self.assertEqual(metric.heart_rate, 76)
+    def __str__(self):
+        return f"{self.patient} - {self.doctor} - {self.appointment_date}"
 
-    def test_message_creation(self):
-        msg_kwargs = {"appointment": self.appointment}
-        for field_name in ("content", "message", "body", "text"):
-            if any(f.name == field_name for f in Message._meta.fields):
-                msg_kwargs[field_name] = "Hello Patient1"
-                break
 
-        for field_name, default_user, default_patient, default_doctor in (
-            ("sender", self.doctor_user, self.patient, self.doctor),
-            ("recipient", self.patient_user, self.patient, self.doctor),
-            ("receiver", self.patient_user, self.patient, self.doctor),
-        ):
-            if any(f.name == field_name for f in Message._meta.fields):
-                rel_field = Message._meta.get_field(field_name)
-                if rel_field.related_model == Doctor:
-                    msg_kwargs[field_name] = default_doctor
-                elif rel_field.related_model == Patient:
-                    msg_kwargs[field_name] = default_patient
-                else:
-                    msg_kwargs[field_name] = default_user
+class Prescription(models.Model):
+    appointment = models.ForeignKey(
+        Appointment,
+        on_delete=models.CASCADE,
+        related_name="prescriptions",
+    )
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name="prescriptions",
+    )
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name="prescriptions",
+    )
+    prescribed_date = models.DateField(auto_now_add=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-        msg = build_instance(Message, **msg_kwargs)
-        self.assertIsNotNone(msg.pk)
+    def __str__(self):
+        return f"Prescription - {self.patient} - {self.prescribed_date}"
+
+
+class PrescriptionItem(models.Model):
+    prescription = models.ForeignKey(
+        Prescription,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    medicine_name = models.CharField(max_length=200)
+    dosage = models.CharField(max_length=50)
+    frequency = models.CharField(max_length=100)
+    duration = models.CharField(max_length=50)
+    instructions = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.medicine_name} - {self.dosage}"
+
+
+class Message(models.Model):
+    sender = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="sent_messages",
+    )
+    receiver = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="received_messages",
+    )
+    appointment = models.ForeignKey(
+        Appointment,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="messages",
+    )
+    content = models.TextField()
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.sender} -> {self.receiver}: {self.content[:30]}"
+
+
+class HealthMetric(models.Model):
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name="health_metrics",
+    )
+    blood_pressure_systolic = models.IntegerField(null=True, blank=True)
+    blood_pressure_diastolic = models.IntegerField(null=True, blank=True)
+    heart_rate = models.IntegerField(null=True, blank=True)
+    temperature = models.FloatField(null=True, blank=True)
+    weight = models.FloatField(null=True, blank=True)
+    blood_sugar = models.FloatField(null=True, blank=True)
+    oxygen_level = models.IntegerField(null=True, blank=True)
+    recorded_date = models.DateTimeField(default=timezone.now)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-recorded_date"]
+
+    def __str__(self):
+        return f"{self.patient} - {self.recorded_date}"
+
+
+class Payment(models.Model):
+    PAYMENT_STATUS = [
+        ("pending", "Pending"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+        ("refunded", "Refunded"),
+    ]
+
+    appointment = models.ForeignKey(
+        Appointment,
+        on_delete=models.CASCADE,
+        related_name="payments",
+    )
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name="payments",
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_id = models.CharField(max_length=100, unique=True)
+    status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default="pending")
+    payment_date = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.patient} - {self.amount} - {self.status}"
+
+
+class Review(models.Model):
+    appointment = models.OneToOneField(
+        Appointment,
+        on_delete=models.CASCADE,
+        related_name="review",
+    )
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name="reviews",
+    )
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name="reviews",
+    )
+    rating = models.IntegerField(choices=[(i, i) for i in range(1, 6)])
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.patient} - {self.doctor} - {self.rating}/5"
+
+
+class Availability(models.Model):
+    DAYS = [
+        ("monday", "Monday"),
+        ("tuesday", "Tuesday"),
+        ("wednesday", "Wednesday"),
+        ("thursday", "Thursday"),
+        ("friday", "Friday"),
+        ("saturday", "Saturday"),
+        ("sunday", "Sunday"),
+    ]
+
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name="availabilities",
+    )
+    day = models.CharField(max_length=20, choices=DAYS)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    slot_duration = models.IntegerField(default=30)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["doctor", "day", "start_time"]
+
+    def __str__(self):
+        return f"{self.doctor} - {self.get_day_display()} ({self.start_time} - {self.end_time})"

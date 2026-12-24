@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Payment Checkout - Appointment #{{ appointment.pk }}{% endblock %}
+
+{% block content %}
+{# SIMULATION / Demo / Simulation Mode - No Real Charge. This checkout simulates payment verification locally in MySQL. Do not enter real card numbers, CVVs, or UPI PINs. #}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h1 class="h4 mb-0">Payment Checkout</h1>
+            <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:demo_payment_select' %}">All Appointments</a>
+        </div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-bold">Appointment Summary</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="small text-muted">Appointment ID</div>
+                        <div class="fw-bold">#{{ appointment.pk }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted">Doctor</div>
+                        <div class="fw-semibold">{{ appointment.doctor }}</div>
+                        <div class="small text-muted">{{ appointment.doctor.specialization }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted">Patient</div>
+                        <div class="fw-semibold">{{ appointment.patient }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted">Appointment Date (DD-MM-YYYY)</div>
+                        <div class="fw-semibold">{{ appointment_date_display }} at {{ appointment.appointment_time|time:"H:i" }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted">Consultation Mode</div>
+                        <div>{{ appointment.get_mode_display }} · <span class="badge bg-secondary">{{ appointment.get_status_display }}</span></div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted">Consultation Fee</div>
+                        <div class="fs-5 fw-bold text-success">₹{{ fee|floatformat:2 }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold">Select Payment Method</span>
+                <span class="small text-muted">Reference ID is auto-generated securely on submission</span>
+            </div>
+            <div class="card-body">
+                <form id="demoCheckoutForm" method="post" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small">
+                            {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="row g-2 mb-3">
+                        {% for value, label, subtitle in demo_methods %}
+                            <div class="col-sm-6 col-md-4">
+                                <label class="card h-100 p-2 border method-card" style="cursor: pointer;" for="method_{{ value }}">
+                                    <div class="form-check mb-0">
+                                        <input
+                                            class="form-check-input method-radio"
+                                            type="radio"
+                                            name="method"
+                                            id="method_{{ value }}"
+                                            value="{{ value }}"
+                                            data-label="{{ label }}"
+                                            {% if selected_method == value %}checked{% endif %}
+                                            required
+                                        >
+                                        <span class="fw-semibold d-block">{{ label }}</span>
+                                        <small class="text-muted d-block">{{ subtitle }}</small>
+                                    </div>
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    {% for err in form.method.errors %}
+                        <div class="text-danger small mb-2">{{ err }}</div>
+                    {% endfor %}
+
+                    <!-- Contextual simulated panels (no real card/CVV/PIN inputs) -->
+                    <div id="panelUpi" class="bg-light border rounded p-3 mb-3">
+                        <div class="row g-3 align-items-center">
+                            <div class="col-md-7">
+                                <label class="form-label small fw-semibold mb-1" for="{{ form.demo_upi_handle.id_for_label }}">
+                                    {{ form.demo_upi_handle.label }}
+                                </label>
+                                {{ form.demo_upi_handle }}
+                                <div class="form-text small">
+                                    Optional. Stored masked on the receipt for privacy.
+                                </div>
+                                {% for err in form.demo_upi_handle.errors %}
+                                    <div class="text-danger small mt-1">{{ err }}</div>
+                                {% endfor %}
+                            </div>
+                            <div id="qrPreviewWrap" class="col-md-5 text-center d-none">
+                                <div class="d-inline-block p-2 bg-white border rounded">
+                                    {{ demo_qr_svg }}
+                                </div>
+                                {# DEMO QR - Do not scan with a real UPI app (non-scannable simulation placeholder) #}
+                                <div class="small text-muted mt-1">
+                                    UPI QR Code
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="panelCard" class="bg-light border rounded p-3 mb-3 d-none">
+                        {# Simulated Demo Card / Mock Card - No real card number, expiry, or CVV is requested or stored. #}
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="small text-muted">Card</div>
+                                <div class="fw-semibold font-monospace">XXXX XXXX XXXX 4242</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="panelNetbanking" class="bg-light border rounded p-3 mb-3 d-none">
+                        {# Simulated selection only - no bank login or redirect takes place. #}
+                        <label class="form-label small fw-semibold mb-1" for="{{ form.demo_bank.id_for_label }}">
+                            {{ form.demo_bank.label }}
+                        </label>
+                        {{ form.demo_bank }}
+                    </div>
+
+                    <div id="verificationBox" class="alert alert-info py-2 px-3 small d-none" role="status" aria-live="polite">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                            <span id="verificationStatusText">Verifying payment...</span>
+                        </div>
+                    </div>
+
+                    <div class="border-top pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        {# Demo reference format e.g. DEMO-GPAY-... generated automatically inside transaction.atomic(). #}
+                        <div class="small text-muted">
+                            A unique reference ID will be generated automatically upon confirmation.
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a class="btn btn-outline-secondary" href="{% url 'consultations:demo_payment_select' %}">Cancel</a>
+                            <button id="submitDemoPayBtn" type="submit" class="btn btn-success">
+                                Pay ₹{{ fee|floatformat:2 }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const form = document.getElementById("demoCheckoutForm");
+    if (!form) return;
+    const radios = Array.from(form.querySelectorAll(".method-radio"));
+    const cards = Array.from(form.querySelectorAll(".method-card"));
+    const panelUpi = document.getElementById("panelUpi");
+    const qrPreviewWrap = document.getElementById("qrPreviewWrap");
+    const panelCard = document.getElementById("panelCard");
+    const panelNetbanking = document.getElementById("panelNetbanking");
+    const verificationBox = document.getElementById("verificationBox");
+    const verificationStatusText = document.getElementById("verificationStatusText");
+    const submitBtn = document.getElementById("submitDemoPayBtn");
+
+    function updatePanels() {
+        const selected = radios.find(function (r) { return r.checked; });
+        const method = selected ? selected.value : "gpay";
+        cards.forEach(function (card) {
+            const input = card.querySelector(".method-radio");
+            if (input && input.checked) {
+                card.classList.add("border-success", "bg-success-subtle");
+            } else {
+                card.classList.remove("border-success", "bg-success-subtle");
+            }
+        });
+        panelUpi.classList.toggle("d-none", !["gpay", "phonepe", "paytm", "upi_qr"].includes(method));
+        qrPreviewWrap.classList.toggle("d-none", method !== "upi_qr");
+        panelCard.classList.toggle("d-none", method !== "card");
+        panelNetbanking.classList.toggle("d-none", method !== "netbanking");
+    }
+
+    radios.forEach(function (r) {
+        r.addEventListener("change", updatePanels);
+    });
+    updatePanels();
+
+    let submitting = false;
+    form.addEventListener("submit", function (event) {
+        if (submitting) {
+            event.preventDefault();
+            return;
+        }
+        event.preventDefault();
+        submitting = true;
+        const selected = radios.find(function (r) { return r.checked; });
+        const methodLabel = selected ? (selected.dataset.label || "Demo") : "Demo";
+
+        {# Demo / Simulation Mode - No Real Charge (simulated verification state). #}
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Verifying...";
+        verificationBox.classList.remove("d-none");
+        verificationStatusText.textContent =
+            "Verifying payment with " + methodLabel + "...";
+
+        window.setTimeout(function () {
+            verificationStatusText.textContent =
+                "Verified. Generating reference ID and recording payment...";
+            window.setTimeout(function () {
+                form.submit();
+            }, 550);
+        }, 700);
+    });
+})();
+</script>
+{% endblock %}

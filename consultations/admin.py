@@ -26,3 +26,7 @@ admin.site.register([
     Review,
     Availability,
 ])
+
+from .models import DemoPaymentDetail
+
+admin.site.register(DemoPaymentDetail)

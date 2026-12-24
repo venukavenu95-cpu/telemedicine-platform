@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Appointment &amp; Billing Records - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Appointment &amp; Billing Records</h1>
+        <small class="text-muted">
+            {% if is_admin %}
+                All platform appointment billing records (Admin view)
+            {% else %}
+                {{ doctor_profile }} · Live payment status from MySQL
+            {% endif %}
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:dashboard' %}">Dashboard</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:prescriptions' %}">Prescriptions</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4 text-center">
+    <div class="col-6 col-md-3">
+        <div class="card p-3 shadow-sm">
+            <small class="text-muted">Total Records</small>
+            <h3 class="mb-0">{{ total_count }}</h3>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card p-3 shadow-sm">
+            <small class="text-muted">Paid / Received</small>
+            <h3 class="mb-0 text-success">{{ paid_count }}</h3>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card p-3 shadow-sm">
+            <small class="text-muted">Pending / Unpaid</small>
+            <h3 class="mb-0 text-warning">{{ pending_count }}</h3>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card p-3 shadow-sm">
+            <small class="text-muted">Total Received</small>
+            <h3 class="mb-0">₹{{ total_received|floatformat:2 }}</h3>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold">Records</span>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Filter payment status">
+            <a class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'consultations:doctor_records' %}">All</a>
+            <a class="btn {% if status_filter == 'paid' %}btn-success{% else %}btn-outline-success{% endif %}" href="{% url 'consultations:doctor_records' %}?status=paid">Paid / Received</a>
+            <a class="btn {% if status_filter == 'pending' %}btn-warning{% else %}btn-outline-warning text-dark{% endif %}" href="{% url 'consultations:doctor_records' %}?status=pending">Pending</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Appt Date</th>
+                    {% if is_admin %}<th>Doctor</th>{% endif %}
+                    <th>Patient</th>
+                    <th>Fee</th>
+                    <th>Appt Status</th>
+                    <th>Payment Status</th>
+                    <th>Method &amp; Reference</th>
+                    <th>Paid Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td class="fw-semibold">#{{ row.appointment.pk }}</td>
+                        <td>
+                            {{ row.date_display }}
+                            <div class="small text-muted">{{ row.appointment.appointment_time|time:"H:i" }}</div>
+                        </td>
+                        {% if is_admin %}<td>{{ row.appointment.doctor }}</td>{% endif %}
+                        <td>
+                            <a class="text-decoration-none fw-semibold" href="{% url 'consultations:patient_profile_detail' row.appointment.patient_id %}">
+                                {{ row.appointment.patient }}
+                            </a>
+                        </td>
+                        <td>₹{{ row.fee|floatformat:2 }}</td>
+                        <td><span class="badge bg-secondary">{{ row.appointment.get_status_display }}</span></td>
+                        <td>
+                            {% if row.payment_summary %}
+                                <span class="badge bg-success">Paid / Received</span>
+                                {# is_demo={{ row.payment_summary.is_demo }} #}
+                            {% else %}
+                                <span class="badge bg-warning text-dark">Pending / Unpaid</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if row.payment_summary %}
+                                <div class="fw-semibold small">{{ row.payment_summary.method_label }}</div>
+                                <code class="small">{{ row.payment_summary.payment_id }}</code>
+                            {% else %}
+                                <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if row.payment_summary %}
+                                {{ row.payment_summary.payment_date_display }}
+                            {% else %}
+                                <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:patient_profile_detail' row.appointment.patient_id %}">Profile</a>
+                                <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:video_call' row.appointment.pk %}">Room</a>
+                                {% if row.payment_summary %}
+                                    <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:demo_payment_receipt' row.appointment.pk %}">Receipt</a>
+                                    <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:demo_payment_receipt_txt' row.appointment.pk %}">.txt</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{% if is_admin %}10{% else %}9{% endif %}" class="text-center text-muted py-3">
+                            No records matching this filter.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

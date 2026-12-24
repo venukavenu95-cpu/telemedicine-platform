@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% load billing_tags %}
+{% block title %}Patient Profile - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Patient Profile</h1>
+        <small class="text-muted">
+            {{ full_name_display }} · Patient #{{ patient_obj.pk }}
+            {% if not can_edit %}
+                <span class="badge bg-secondary ms-1">Read-Only Access</span>
+            {% endif %}
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        {% if viewer_role == "doctor" or viewer_role == "admin" %}
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:doctor_records' %}">Billing &amp; Records</a>
+        {% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:dashboard' %}">Back to Dashboard</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                <span>Basic Profile Details</span>
+                {% if can_edit %}
+                    <span class="badge bg-primary-subtle text-primary">Editable</span>
+                {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary">View Only</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if can_edit and form %}
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger py-2 small">
+                                {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="{{ form.full_name.id_for_label }}">Full Name</label>
+                            {{ form.full_name }}
+                            {% for err in form.full_name.errors %}
+                                <div class="text-danger small mt-1">{{ err }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="{{ form.phone.id_for_label }}">Phone Number</label>
+                                {{ form.phone }}
+                                {% for err in form.phone.errors %}
+                                    <div class="text-danger small mt-1">{{ err }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="{{ form.emergency_contact.id_for_label }}">Emergency Contact</label>
+                                {{ form.emergency_contact }}
+                                {% for err in form.emergency_contact.errors %}
+                                    <div class="text-danger small mt-1">{{ err }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="{{ form.address.id_for_label }}">Address</label>
+                            {{ form.address }}
+                            {% for err in form.address.errors %}
+                                <div class="text-danger small mt-1">{{ err }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Save Profile</button>
+                            <a class="btn btn-outline-secondary" href="{% url 'consultations:dashboard' %}">Cancel</a>
+                        </div>
+                    </form>
+                {% else %}
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted">Full Name</dt>
+                        <dd class="col-sm-8 fw-semibold">{{ full_name_display }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Phone Number</dt>
+                        <dd class="col-sm-8">{{ patient_obj.phone|default:"-" }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Emergency Contact</dt>
+                        <dd class="col-sm-8">{{ patient_obj.emergency_contact|default:"-" }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Address</dt>
+                        <dd class="col-sm-8 mb-0">{{ patient_obj.address|linebreaksbr|default:"-" }}</dd>
+                    </dl>
+                    <p class="small text-muted mt-3 mb-0 border-top pt-2">
+                        Only the patient can modify these profile fields.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold">Account &amp; Medical Summary</div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-5 text-muted">Username</dt>
+                    <dd class="col-sm-7">{{ patient_obj.user.username }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Email</dt>
+                    <dd class="col-sm-7">{{ patient_obj.user.email|default:"-" }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Date of Birth</dt>
+                    <dd class="col-sm-7">{{ dob_display|default:"-" }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Gender</dt>
+                    <dd class="col-sm-7">{{ patient_obj.gender|default:"-" }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Blood Group</dt>
+                    <dd class="col-sm-7">{{ patient_obj.blood_group|default:"-" }}</dd>
+
+                    <dt class="col-sm-5 text-muted">Medical History</dt>
+                    <dd class="col-sm-7 mb-0">{{ patient_obj.medical_history|linebreaksbr|default:"None recorded" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mt-4">
+    <div class="card-header bg-white fw-bold">
+        {% if viewer_role == "doctor" %}
+            Assigned Appointments with You
+        {% else %}
+            Appointments &amp; Billing Status
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Date (DD-MM-YYYY)</th>
+                    <th>Time</th>
+                    {% if viewer_role != "doctor" %}<th>Doctor</th>{% endif %}
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in appointment_rows %}
+                    <tr>
+                        <td>#{{ row.appointment.pk }}</td>
+                        <td>{{ row.date_display }}</td>
+                        <td>{{ row.appointment.appointment_time|time:"H:i" }}</td>
+                        {% if viewer_role != "doctor" %}<td>{{ row.appointment.doctor }}</td>{% endif %}
+                        <td><span class="badge bg-secondary">{{ row.appointment.get_status_display }}</span></td>
+                        <td>
+                            {% if row.payment_summary %}
+                                <span class="badge bg-success">Paid / Received</span>
+                                <div class="small text-muted">
+                                    {{ row.payment_summary.method_label }} · {{ row.payment_summary.payment_date_display }}
+                                </div>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">Pending / Unpaid</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% if row.payment_summary %}
+                                    <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:demo_payment_receipt' row.appointment.pk %}">Receipt</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:demo_payment_receipt_txt' row.appointment.pk %}">.txt</a>
+                                {% elif can_edit %}
+                                    <a class="btn btn-sm btn-success" target="_blank" rel="noopener noreferrer" href="{% url 'consultations:demo_payment_checkout' row.appointment.pk %}">Make Payment</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{% if viewer_role != 'doctor' %}7{% else %}6{% endif %}" class="text-center text-muted py-3">
+                            No linked appointments found.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

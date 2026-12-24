@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load billing_tags %}
+{% block title %}Prescriptions - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0">Prescriptions</h1>
+        <small class="text-muted">
+            {% if is_admin %}
+                All prescriptions across doctors (Admin access)
+            {% else %}
+                Manage prescriptions for your assigned appointments
+            {% endif %}
+        </small>
+    </div>
+    <a class="btn btn-primary btn-sm" href="{% url 'consultations:prescription_create' %}">New Prescription</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header fw-bold">Issued Prescriptions</div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Appointment</th>
+                    {% if is_admin %}<th>Doctor</th>{% endif %}
+                    <th>Patient</th>
+                    <th>Medicines</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rx in prescriptions %}
+                    <tr>
+                        <td>#{{ rx.pk }}</td>
+                        <td>{{ rx.prescribed_date|date:"d-m-Y" }}</td>
+                        <td>#{{ rx.appointment_id }} · {{ rx.appointment.appointment_date|date:"d-m-Y" }}</td>
+                        {% if is_admin %}<td>{{ rx.doctor }}</td>{% endif %}
+                        <td>{{ rx.patient }}</td>
+                        <td>
+                            {% if rx.items.all %}
+                                {{ rx.items.all|length }} item{{ rx.items.all|length|pluralize }}
+                            {% else %}
+                                <span class="text-muted">None</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:prescription_detail' rx.pk %}">View</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:prescription_edit' rx.pk %}">Edit</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{% if is_admin %}7{% else %}6{% endif %}" class="text-center text-muted py-3">
+                            No prescriptions issued yet.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header fw-bold">
+        {% if is_admin %}Recent Appointments{% else %}My Assigned Appointments{% endif %}
+    </div>
+    <div class="table-responsive">
+        {% payment_summary_map appointments as appt_pay_map %}
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Appointment</th>
+                    <th>Date &amp; Time</th>
+                    {% if is_admin %}<th>Doctor</th>{% endif %}
+                    <th>Patient</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Quick Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appt in appointments %}
+                    {% with pay_info=appt_pay_map|dict_get:appt.pk %}
+                    <tr>
+                        <td>#{{ appt.pk }}</td>
+                        <td>{{ appt.appointment_date|date:"d-m-Y" }} {{ appt.appointment_time|time:"H:i" }}</td>
+                        {% if is_admin %}<td>{{ appt.doctor }}</td>{% endif %}
+                        <td>
+                            <a class="text-decoration-none" href="{% url 'consultations:patient_profile_detail' appt.patient_id %}">{{ appt.patient }}</a>
+                        </td>
+                        <td><span class="badge bg-secondary">{{ appt.get_status_display }}</span></td>
+                        <td>
+                            {% if pay_info %}
+                                <span class="badge bg-success">Paid / Received</span>
+                                <div class="small text-muted">{{ pay_info.method_label }} · {{ pay_info.payment_date_display }}</div>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:prescription_create' %}?appointment={{ appt.pk }}">
+                                    + Prescribe
+                                </a>
+                                {% if pay_info %}
+                                    <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:demo_payment_receipt' appt.pk %}">Receipt</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endwith %}
+                {% empty %}
+                    <tr>
+                        <td colspan="{% if is_admin %}7{% else %}6{% endif %}" class="text-center text-muted py-3">
+                            No appointments found.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

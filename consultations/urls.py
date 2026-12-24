@@ -1,8 +1,10 @@
+from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from .views import (
     AnalyticsDashboardView,
     AppointmentCreateView,
+    AppointmentReviewSubmitView,
     AppointmentUpdateView,
     DashboardView,
     DoctorDetailView,
@@ -12,9 +14,14 @@ from .views import (
     MarkMessageReadView,
     MessageCreateView,
     MessageInboxView,
+    PatientRegisterView,
     PaymentCreateView,
+    PrescriptionCreateView,
     PrescriptionDetailView,
+    PrescriptionListView,
+    PrescriptionUpdateView,
     ReviewCreateView,
+    UserLoginView,
     VideoCallChatView,
     VideoCallView,
 )
@@ -23,6 +30,9 @@ app_name = "consultations"
 
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
+    path("login/", UserLoginView.as_view(), name="login"),
+    path("register/", PatientRegisterView.as_view(), name="register"),
+    path("logout/", LogoutView.as_view(next_page="consultations:login"), name="logout"),
     path("doctors/", DoctorListView.as_view(), name="doctors"),
     path("doctors/<int:pk>/", DoctorDetailView.as_view(), name="doctor_detail"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
@@ -33,6 +43,26 @@ urlpatterns = [
         name="update_appointment",
     ),
     path("appointments/<int:pk>/video/", VideoCallView.as_view(), name="video_call"),
+    path(
+        "appointments/<int:pk>/review/",
+        AppointmentReviewSubmitView.as_view(),
+        name="submit_review",
+    ),
+    path(
+        "prescriptions/",
+        PrescriptionListView.as_view(),
+        name="prescriptions",
+    ),
+    path(
+        "prescriptions/create/",
+        PrescriptionCreateView.as_view(),
+        name="prescription_create",
+    ),
+    path(
+        "prescriptions/<int:pk>/edit/",
+        PrescriptionUpdateView.as_view(),
+        name="prescription_edit",
+    ),
     path(
         "prescriptions/<int:pk>/",
         PrescriptionDetailView.as_view(),
@@ -59,3 +89,7 @@ urlpatterns = [
         name="video_call_chat",
     ),
 ]
+
+from .urls_additions import additive_urlpatterns
+
+urlpatterns += additive_urlpatterns

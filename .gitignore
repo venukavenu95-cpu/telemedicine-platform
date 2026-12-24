@@ -1,0 +1,7 @@
+# Local environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Local SQLite fallback if ever used
+db.sqlite3

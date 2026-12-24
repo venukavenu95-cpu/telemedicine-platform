@@ -4,6 +4,29 @@
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-md-7">
+        {# Demo / Simulation Mode - No Real Charge #}
+        <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3">
+            <div class="small">
+                Use the checkout page (no manual Payment ID required).
+            </div>
+            <a class="btn btn-sm btn-success" target="_blank" rel="noopener noreferrer" href="{% url 'consultations:demo_payment_select' %}">
+                Open Checkout
+            </a>
+        </div>
+        {% if paid_appointment %}
+            <div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                <span class="small">Payment recorded for Appointment #{{ paid_appointment.pk }} ({{ paid_appointment.doctor }}).</span>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:add_review' %}?appointment={{ paid_appointment.pk }}">
+                        Leave a Review
+                    </a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:dashboard' %}">
+                        Dashboard
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+
         <div class="card">
             <div class="card-body">
                 <h1 class="h4 mb-3">Record Payment</h1>

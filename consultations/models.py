@@ -79,7 +79,7 @@ class Appointment(models.Model):
     symptoms = models.TextField()
     diagnosis = models.TextField(blank=True)
     notes = models.TextField(blank=True)
-    meeting_link = models.URLField(blank=True)
+    meeting_link = models.URLField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -268,3 +268,37 @@ class Availability(models.Model):
 
     def __str__(self):
         return f"{self.doctor} - {self.get_day_display()} ({self.start_time} - {self.end_time})"
+
+
+class DemoPaymentDetail(models.Model):
+    METHOD_CHOICES = [
+        ("gpay", "GPay"),
+        ("phonepe", "PhonePe"),
+        ("paytm", "Paytm"),
+        ("upi_qr", "UPI ID / QR"),
+        ("card", "Card"),
+        ("netbanking", "NetBanking"),
+    ]
+
+    payment = models.OneToOneField(
+        Payment,
+        on_delete=models.CASCADE,
+        related_name="demo_detail",
+    )
+    appointment = models.ForeignKey(
+        Appointment,
+        on_delete=models.CASCADE,
+        related_name="demo_payment_details",
+    )
+    method = models.CharField(max_length=32, choices=METHOD_CHOICES)
+    reference_id = models.CharField(max_length=100, unique=True)
+    is_demo = models.BooleanField(default=True)
+    paid_detail = models.CharField(max_length=120, blank=True)
+    verified_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-verified_at", "-id"]
+
+    def __str__(self):
+        return f"{self.reference_id} ({self.get_method_display()})"

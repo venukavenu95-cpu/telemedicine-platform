@@ -1,50 +1,323 @@
 {% extends "base.html" %}
+{% load consultation_tags billing_tags %}
 {% block title %}Dashboard - Telemedicine Platform{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Dashboard</h1>
-    <div class="d-flex gap-2">
-        <a class="btn btn-sm btn-primary" href="{% url 'consultations:book_appointment' %}">New Appointment</a>
-        <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:add_health_metric' %}">Log Health Metric</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        {% if user_role == "doctor" %}
+            <h1 class="h3 mb-0">Doctor Dashboard</h1>
+            <small class="text-muted">{{ doctor_profile }} · {{ doctor_profile.specialization }}</small>
+        {% elif user_role == "patient" %}
+            <h1 class="h3 mb-0">Patient Dashboard</h1>
+            <small class="text-muted">Welcome, {{ patient_profile }}</small>
+        {% elif user_role == "admin" %}
+            <h1 class="h3 mb-0">Admin Dashboard</h1>
+            <small class="text-muted">Platform overview & management</small>
+        {% else %}
+            <h1 class="h3 mb-0">Dashboard</h1>
+        {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        {% if user_role == "patient" %}
+            <a class="btn btn-sm btn-primary" href="{% url 'consultations:book_appointment' %}">Book Appointment</a>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:add_health_metric' %}">Log Health Metric</a>
+            <a class="btn btn-sm btn-outline-success" target="_blank" rel="noopener noreferrer" href="{% url 'consultations:demo_payment_select' %}">Make Payment</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:send_message' %}">Message Doctor</a>
+            <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:patient_own_profile' %}">My Profile</a>
+        {% elif user_role == "doctor" %}
+            <a class="btn btn-sm btn-primary" href="{% url 'consultations:send_message' %}">Message Patient</a>
+            <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:doctor_records' %}">Records</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:messages' %}">
+                Inbox
+                {% if unread_messages > 0 %}
+                    <span class="badge bg-danger ms-1">{{ unread_messages }}</span>
+                {% endif %}
+            </a>
+        {% elif user_role == "admin" %}
+            <a class="btn btn-sm btn-primary" href="{% url 'consultations:analytics' %}">Analytics</a>
+            <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:doctor_records' %}">Records</a>
+            <a class="btn btn-sm btn-outline-dark" href="/admin/">Django Admin</a>
+        {% endif %}
     </div>
 </div>
 
-<p class="text-muted">Unread messages: <strong>{{ unread_messages }}</strong></p>
+{% if user_role == "admin" %}
+    <div class="row g-3 mb-4 text-center">
+        <div class="col-md-3">
+            <div class="card p-3">
+                <small class="text-muted">Doctors</small>
+                <h3 class="mb-0">{{ doctor_count }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3">
+                <small class="text-muted">Patients</small>
+                <h3 class="mb-0">{{ patient_count }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3">
+                <small class="text-muted">Appointments</small>
+                <h3 class="mb-0">{{ appointment_count }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3">
+                <small class="text-muted">Completed Revenue</small>
+                <h3 class="mb-0">₹{{ total_revenue }}</h3>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<p class="text-muted">
+    Unread messages:
+    <a href="{% url 'consultations:messages' %}" class="text-decoration-none">
+        <span class="badge {% if unread_messages > 0 %}bg-danger{% else %}bg-secondary{% endif %}">{{ unread_messages }}</span>
+    </a>
+</p>
 
 <div class="card mb-4">
-    <div class="card-header fw-bold">Appointments</div>
+    <div class="card-header fw-bold">
+        {% if user_role == "doctor" %}
+            My Assigned Appointments
+        {% elif user_role == "patient" %}
+            My Appointments
+        {% else %}
+            Recent Appointments
+        {% endif %}
+    </div>
     <div class="table-responsive">
-        <table class="table table-striped mb-0">
+        {% payment_summary_map appointments as appt_pay_map %}
+        <table class="table table-striped align-middle mb-0">
             <thead>
                 <tr>
                     <th>Date</th>
                     <th>Time</th>
-                    <th>Doctor</th>
-                    <th>Patient</th>
+                    {% if user_role != "doctor" %}<th>Doctor</th>{% endif %}
+                    {% if user_role != "patient" %}<th>Patient</th>{% endif %}
                     <th>Mode</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for appt in appointments %}
+                    {% with pay_info=appt_pay_map|dict_get:appt.pk %}
                     <tr>
-                        <td>{{ appt.appointment_date }}</td>
-                        <td>{{ appt.appointment_time }}</td>
-                        <td>{{ appt.doctor }}</td>
-                        <td>{{ appt.patient }}</td>
+                        <td>{{ appt.appointment_date|date:"d-m-Y" }}</td>
+                        <td>{{ appt.appointment_time|time:"H:i" }}</td>
+                        {% if user_role != "doctor" %}<td>{{ appt.doctor }}</td>{% endif %}
+                        {% if user_role != "patient" %}
+                            <td>
+                                {% if user_role == "doctor" or user_role == "admin" %}
+                                    <a class="text-decoration-none" href="{% url 'consultations:patient_profile_detail' appt.patient_id %}">{{ appt.patient }}</a>
+                                {% else %}
+                                    {{ appt.patient }}
+                                {% endif %}
+                            </td>
+                        {% endif %}
                         <td>{{ appt.get_mode_display }}</td>
-                        <td>{{ appt.get_status_display }}</td>
+                        <td><span class="badge bg-secondary">{{ appt.get_status_display }}</span></td>
                         <td>
-                            <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:video_call' appt.pk %}">Room</a>
+                            {% if pay_info %}
+                                <span class="badge bg-success">Paid / Received</span>
+                                <div class="small text-muted">{{ pay_info.method_label }} · {{ pay_info.payment_date_display }}</div>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-sm btn-outline-success" href="{% url 'consultations:video_call' appt.pk %}">Room</a>
+                                {% if user_role == "doctor" %}
+                                    <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:update_appointment' appt.pk %}">Update</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:send_message' %}?to={{ appt.patient.user_id }}&appointment={{ appt.pk }}">Message</a>
+                                    {% if pay_info %}
+                                        <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:demo_payment_receipt' appt.pk %}">Receipt</a>
+                                    {% endif %}
+                                {% elif user_role == "patient" %}
+                                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:send_message' %}?to={{ appt.doctor.user_id }}&appointment={{ appt.pk }}">Message</a>
+                                    {% if pay_info %}
+                                        <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:demo_payment_receipt' appt.pk %}">Receipt</a>
+                                    {% else %}
+                                        <a class="btn btn-sm btn-success" target="_blank" rel="noopener noreferrer" href="{% url 'consultations:demo_payment_checkout' appt.pk %}">Make Payment</a>
+                                    {% endif %}
+                                {% elif user_role == "admin" %}
+                                    <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:update_appointment' appt.pk %}">Update</a>
+                                    {% if pay_info %}
+                                        <a class="btn btn-sm btn-outline-dark" href="{% url 'consultations:demo_payment_receipt' appt.pk %}">Receipt</a>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
+                    {% endwith %}
                 {% empty %}
-                    <tr><td colspan="7" class="text-center text-muted">No appointments found.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-3">No appointments found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<div class="row g-4">
+    <div class="{% if user_role == 'patient' %}col-lg-6{% else %}col-lg-7{% endif %}">
+        <div class="card h-100">
+            <div class="card-header fw-bold">
+                {% if user_role == "doctor" %}
+                    Prescriptions Issued
+                {% elif user_role == "patient" %}
+                    My Prescriptions
+                {% else %}
+                    Recent Prescriptions
+                {% endif %}
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for rx in prescriptions %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">Prescription #{{ rx.pk }}</div>
+                            <small class="text-muted">
+                                {% if user_role == "doctor" %}
+                                    Patient: {{ rx.patient }}
+                                {% elif user_role == "patient" %}
+                                    Doctor: {{ rx.doctor }}
+                                {% else %}
+                                    {{ rx.doctor }} · {{ rx.patient }}
+                                {% endif %}
+                                · {{ rx.prescribed_date|date:"d-m-Y" }}
+                            </small>
+                        </div>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:prescription_detail' rx.pk %}">View</a>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No prescriptions yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="{% if user_role == 'patient' %}col-lg-6{% else %}col-lg-5{% endif %}">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-bold">Recent Received Messages</span>
+                <a href="{% url 'consultations:messages' %}" class="small text-decoration-none">Open Inbox</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for msg in recent_messages %}
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="small">
+                                <strong>{{ msg.sender|user_display }}</strong>
+                                {% if not msg.is_read %}
+                                    <span class="badge bg-danger ms-1">New</span>
+                                {% endif %}
+                                <div class="text-body mt-1">{{ msg.content|truncatechars:90 }}</div>
+                                <div class="text-muted">{{ msg.created_at|date:"d-m-Y H:i" }}</div>
+                            </div>
+                        </div>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No received messages yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% if user_role == "patient" %}
+    <div class="row g-4 mt-1">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">My Health Metrics</span>
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'consultations:add_health_metric' %}">Add Metric</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>BP</th>
+                                <th>HR</th>
+                                <th>Sugar</th>
+                                <th>SpO₂</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for metric in health_metrics %}
+                                <tr>
+                                    <td>{{ metric.recorded_date|date:"d-m-Y" }}</td>
+                                    <td>
+                                        {% if metric.blood_pressure_systolic and metric.blood_pressure_diastolic %}
+                                            {{ metric.blood_pressure_systolic }}/{{ metric.blood_pressure_diastolic }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ metric.heart_rate|default:"-" }}</td>
+                                    <td>{{ metric.blood_sugar|default:"-" }}</td>
+                                    <td>{{ metric.oxygen_level|default:"-" }}{% if metric.oxygen_level %}%{% endif %}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted py-3">No health metrics recorded yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">My Payments</span>
+                    <a class="btn btn-sm btn-outline-success" target="_blank" rel="noopener noreferrer" href="{% url 'consultations:demo_payment_select' %}">Make Payment</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Doctor</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Receipt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for payment in payments %}
+                                <tr>
+                                    <td>{{ payment.payment_date|default:payment.created_at|dd_mm_yyyy }}</td>
+                                    <td>{{ payment.appointment.doctor }}</td>
+                                    <td>₹{{ payment.amount }}</td>
+                                    <td>
+                                        {% if payment.status == "completed" %}
+                                            <span class="badge bg-success">Paid / Received</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ payment.get_status_display }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if payment.status == "completed" %}
+                                            <a class="small text-decoration-none" href="{% url 'consultations:demo_payment_receipt' payment.appointment_id %}">View</a>
+                                        {% else %}
+                                            <span class="text-muted small">-</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted py-3">No payments found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
 {% endblock %}

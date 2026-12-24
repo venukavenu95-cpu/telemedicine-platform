@@ -5,9 +5,16 @@
 <div class="p-5 mb-4 bg-white rounded-3 border">
     <h1 class="display-6 fw-bold">Online Healthcare & Video Consultations</h1>
     <p class="lead text-muted">Book appointments, track health metrics, manage prescriptions, and connect securely with doctors.</p>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary" href="{% url 'consultations:doctors' %}">Browse Doctors</a>
-        <a class="btn btn-outline-primary" href="{% url 'consultations:book_appointment' %}">Book Appointment</a>
+        {% if not user.is_authenticated %}
+            <a class="btn btn-outline-primary" href="{% url 'consultations:register' %}">Patient Register</a>
+            <a class="btn btn-outline-secondary" href="{% url 'consultations:login' %}">Login</a>
+        {% elif nav_role == "patient" %}
+            <a class="btn btn-outline-primary" href="{% url 'consultations:book_appointment' %}">Book Appointment</a>
+        {% else %}
+            <a class="btn btn-outline-primary" href="{% url 'consultations:dashboard' %}">Go to Dashboard</a>
+        {% endif %}
     </div>
 </div>
 
@@ -36,17 +43,30 @@
 <div class="row g-3">
     {% for doctor in doctors %}
         <div class="col-md-4">
-            <div class="card h-100">
-                <div class="card-body">
+            <div class="card h-100 overflow-hidden">
+                {% if doctor.profile_image %}
+                    <div class="doctor-card-img-wrap">
+                        <img src="{{ doctor.profile_image.url }}" alt="{{ doctor }}">
+                    </div>
+                {% else %}
+                    <div class="doctor-card-img-wrap">
+                        <div class="doctor-card-placeholder">
+                            {{ doctor.user.first_name|default:doctor.user.username|slice:":1"|upper }}
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="card-body d-flex flex-column">
                     <h5 class="card-title">{{ doctor }}</h5>
                     <p class="text-muted mb-1">{{ doctor.specialization }}</p>
-                    <p class="small mb-2">Fee: ₹{{ doctor.consultation_fee }} · {{ doctor.experience }} yrs exp</p>
-                    <a class="btn btn-sm btn-primary" href="{% url 'consultations:doctor_detail' doctor.pk %}">View Profile</a>
+                    <p class="small mb-3">Fee: ₹{{ doctor.consultation_fee }} · {{ doctor.experience }} yrs exp</p>
+                    <div class="mt-auto">
+                        <a class="btn btn-sm btn-primary" href="{% url 'consultations:doctor_detail' doctor.pk %}">View Profile</a>
+                    </div>
                 </div>
             </div>
         </div>
     {% empty %}
-        <p class="text-muted">No doctors added yet. Add sample doctors in Admin.</p>
+        <p class="text-muted">No doctors added yet.</p>
     {% endfor %}
 </div>
 {% endblock %}

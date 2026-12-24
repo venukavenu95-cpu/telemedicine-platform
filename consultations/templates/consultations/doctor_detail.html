@@ -10,13 +10,18 @@
                     <img src="{{ doctor.profile_image.url }}" class="img-fluid rounded" alt="{{ doctor }}">
                 </div>
             {% endif %}
-            <div class="col-md-9">
+            <div class="{% if doctor.profile_image %}col-md-9{% else %}col-12{% endif %}">
                 <h1 class="h3 mb-1">{{ doctor }}</h1>
                 <p class="text-muted mb-1">{{ doctor.specialization }} · {{ doctor.qualification }}</p>
                 <p class="small mb-2">{{ doctor.experience }} years experience · Fee: ₹{{ doctor.consultation_fee }}</p>
                 <p class="mb-3">{{ doctor.bio }}</p>
-                <a class="btn btn-primary" href="{% url 'consultations:book_appointment' %}?doctor={{ doctor.pk }}">Book Appointment</a>
-                <a class="btn btn-outline-secondary" href="{% url 'consultations:add_review' %}">Write Review</a>
+                {% if not user.is_authenticated or nav_role == "patient" %}
+                    <a class="btn btn-primary" href="{% url 'consultations:book_appointment' %}?doctor={{ doctor.pk }}">Book Appointment</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'consultations:add_review' %}">Write Review</a>
+                {% endif %}
+                {% if nav_role == "patient" %}
+                    <a class="btn btn-outline-primary" href="{% url 'consultations:send_message' %}?to={{ doctor.user_id }}">Message Doctor</a>
+                {% endif %}
             </div>
         </div>
     </div>

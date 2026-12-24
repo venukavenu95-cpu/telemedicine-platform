@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Edit Prescription #{{ prescription.pk }}{% else %}Create Prescription{% endif %} - Telemedicine Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">
+        {% if is_edit %}
+            Edit Prescription #{{ prescription.pk }}
+        {% else %}
+            Create Prescription
+        {% endif %}
+    </h1>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'consultations:prescriptions' %}">Back to Prescriptions</a>
+</div>
+
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2 small">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-header fw-bold">Prescription Details</div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="{{ form.appointment.id_for_label }}" class="form-label">Appointment</label>
+                {{ form.appointment }}
+                {% for error in form.appointment.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+                {% if is_edit and prescription %}
+                    <div class="form-text">
+                        Doctor: {{ prescription.doctor }} · Patient: {{ prescription.patient }}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="mb-0">
+                <label for="{{ form.notes.id_for_label }}" class="form-label">Notes</label>
+                {{ form.notes }}
+                {% for error in form.notes.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Medicines (Prescription Items)</span>
+            <button id="addItemBtn" type="button" class="btn btn-sm btn-outline-primary">+ Add Medicine</button>
+        </div>
+        <div class="card-body">
+            {{ formset.management_form }}
+
+            {% if formset.non_form_errors %}
+                <div class="alert alert-danger py-2 small">
+                    {% for error in formset.non_form_errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+            {% endif %}
+
+            <div id="itemsContainer" class="d-flex flex-column gap-3">
+                {% for item_form in formset %}
+                    <div class="border rounded p-3 bg-light item-row">
+                        {{ item_form.id }}
+                        {% if item_form.non_field_errors %}
+                            <div class="text-danger small mb-2">{{ item_form.non_field_errors }}</div>
+                        {% endif %}
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small mb-1" for="{{ item_form.medicine_name.id_for_label }}">Medicine Name</label>
+                                {{ item_form.medicine_name }}
+                                {% for error in item_form.medicine_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small mb-1" for="{{ item_form.dosage.id_for_label }}">Dosage</label>
+                                {{ item_form.dosage }}
+                                {% for error in item_form.dosage.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1" for="{{ item_form.frequency.id_for_label }}">Frequency</label>
+                                {{ item_form.frequency }}
+                                {% for error in item_form.frequency.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1" for="{{ item_form.duration.id_for_label }}">Duration</label>
+                                {{ item_form.duration }}
+                                {% for error in item_form.duration.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="col-md-9">
+                                <label class="form-label small mb-1" for="{{ item_form.instructions.id_for_label }}">Instructions</label>
+                                {{ item_form.instructions }}
+                                {% for error in item_form.instructions.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            {% if formset.can_delete %}
+                                <div class="col-md-3 d-flex align-items-end">
+                                    <div class="form-check">
+                                        {{ item_form.DELETE }}
+                                        <label class="form-check-label small text-danger" for="{{ item_form.DELETE.id_for_label }}">Remove</label>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">
+            {% if is_edit %}Save Changes{% else %}Create Prescription{% endif %}
+        </button>
+        <a class="btn btn-outline-secondary" href="{% url 'consultations:prescriptions' %}">Cancel</a>
+    </div>
+</form>
+
+<template id="emptyItemTemplate">
+    <div class="border rounded p-3 bg-light item-row">
+        {{ formset.empty_form.id }}
+        <div class="row g-2">
+            <div class="col-md-4">
+                <label class="form-label small mb-1" for="{{ formset.empty_form.medicine_name.id_for_label }}">Medicine Name</label>
+                {{ formset.empty_form.medicine_name }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1" for="{{ formset.empty_form.dosage.id_for_label }}">Dosage</label>
+                {{ formset.empty_form.dosage }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1" for="{{ formset.empty_form.frequency.id_for_label }}">Frequency</label>
+                {{ formset.empty_form.frequency }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1" for="{{ formset.empty_form.duration.id_for_label }}">Duration</label>
+                {{ formset.empty_form.duration }}
+            </div>
+            <div class="col-md-9">
+                <label class="form-label small mb-1" for="{{ formset.empty_form.instructions.id_for_label }}">Instructions</label>
+                {{ formset.empty_form.instructions }}
+            </div>
+            {% if formset.can_delete %}
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check">
+                        {{ formset.empty_form.DELETE }}
+                        <label class="form-check-label small text-danger" for="{{ formset.empty_form.DELETE.id_for_label }}">Remove</label>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</template>
+
+<script>
+(() => {
+    const addBtn = document.getElementById("addItemBtn");
+    const container = document.getElementById("itemsContainer");
+    const template = document.getElementById("emptyItemTemplate");
+    const totalInput = document.getElementById("id_items-TOTAL_FORMS");
+    if (!addBtn || !container || !template || !totalInput) return;
+
+    addBtn.addEventListener("click", () => {
+        const index = parseInt(totalInput.value, 10) || 0;
+        const html = template.innerHTML.replace(/__prefix__/g, String(index));
+        const wrapper = document.createElement("div");
+        wrapper.innerHTML = html.trim();
+        if (wrapper.firstElementChild) {
+            container.appendChild(wrapper.firstElementChild);
+            totalInput.value = String(index + 1);
+        }
+    });
+})();
+</script>
+{% endblock %}

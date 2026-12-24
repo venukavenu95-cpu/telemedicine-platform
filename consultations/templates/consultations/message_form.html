@@ -1,19 +1,74 @@
 {% extends "base.html" %}
-{% block title %}Send Message{% endblock %}
+{% block title %}Send Message - Telemedicine Platform{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-7">
-        <div class="card">
-            <div class="card-body">
-                <h1 class="h4 mb-3">Send Message</h1>
+    <div class="col-md-8 col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h1 class="h4 mb-0">Send Message</h1>
+                    <a href="{% url 'consultations:messages' %}" class="btn btn-sm btn-outline-secondary">Back to Inbox</a>
+                </div>
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger py-2 small">
+                        {% for error in form.non_field_errors %}
+                            <div>{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
                 <form method="post">
                     {% csrf_token %}
-                    {{ form.as_p }}
-                    <button type="submit" class="btn btn-primary">Send</button>
+
+                    <div class="mb-3">
+                        <label for="{{ form.appointment.id_for_label }}" class="form-label">{{ form.appointment.label }}</label>
+                        {{ form.appointment }}
+                        <div class="form-text">Selecting an appointment automatically selects the matching recipient.</div>
+                        {% for error in form.appointment.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.receiver.id_for_label }}" class="form-label">{{ form.receiver.label }}</label>
+                        {{ form.receiver }}
+                        {% for error in form.receiver.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.content.id_for_label }}" class="form-label">{{ form.content.label }}</label>
+                        {{ form.content }}
+                        {% for error in form.content.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Send Message</button>
                 </form>
             </div>
         </div>
     </div>
 </div>
+
+{{ appointment_receiver_map|json_script:"appointment-receiver-map" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const mapEl = document.getElementById("appointment-receiver-map");
+    const apptSelect = document.getElementById("id_appointment");
+    const receiverSelect = document.getElementById("id_receiver");
+    if (!mapEl || !apptSelect || !receiverSelect) return;
+
+    const receiverMap = JSON.parse(mapEl.textContent || "{}");
+    apptSelect.addEventListener("change", function () {
+        const mappedReceiver = receiverMap[apptSelect.value];
+        if (mappedReceiver) {
+            receiverSelect.value = String(mappedReceiver);
+        }
+    });
+});
+</script>
 {% endblock %}
